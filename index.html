@@ -91,6 +91,50 @@
   .c2 { background:#1f8a4c; } .c1 { background:#e39a3b; } .c0 { border:2px solid #9aa3b2; } .cx { width:4px; height:4px; background:#c9ced6; vertical-align:2px; }
   td sup, th sup { font-size:.65rem; color:var(--mute); }
   @media print { body { background:#fff; } main > *:not(#sheet) { display:none !important; } #sheet { display:block; font-size:12pt; } #sheet table { width:100%; border-collapse:collapse; margin-top:8px; } #sheet td, #sheet th { border:1px solid #999; padding:6px; text-align:left; vertical-align:top; } #sheet h2 { font-size:16pt; margin:0 0 6px; } }
+  /* ---- εμφάνιση v1.2 ---- */
+  :root { --bg:#f3f5f8; --line:#e2e6ec; --accsoft:#e3f1ee; --shadow:0 1px 2px rgba(16,24,40,.04), 0 4px 16px rgba(16,24,40,.06); }
+  body { font-family:"Inter","Segoe UI Variable",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  h1 { font-weight:750; letter-spacing:-.02em; }
+  .card { border:0; border-radius:18px; box-shadow:var(--shadow); padding:18px; margin-bottom:16px; }
+  label { font-size:.8rem; font-weight:600; letter-spacing:.02em; color:#6b7385; }
+  input, select, textarea { border:1.5px solid var(--line); border-radius:12px; background:#fff; transition:border-color .15s, box-shadow .15s; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--acc); box-shadow:0 0 0 4px var(--accsoft); }
+  .seg { background:#eef1f5; border:0; border-radius:12px; padding:4px; gap:4px; }
+  .seg button { border-radius:9px; font-weight:550; color:#4b5468; transition:background .15s, color .15s; cursor:pointer; }
+  .seg button + button { border-left:0; }
+  .seg button[aria-pressed="true"] { background:#fff; color:var(--acc); box-shadow:0 1px 3px rgba(16,24,40,.12); }
+  .tabs { background:#e6eaf0; margin-bottom:16px; }
+  .tabs button { font-size:1.02rem; }
+  .tabs button[aria-pressed="true"] { background:var(--acc); color:#fff; }
+  .ph { border-top:1px solid var(--line); }
+  .ph .cols > div { border-radius:14px; padding:10px 12px; }
+  .ph .cols > div:first-child { background:var(--accsoft); border:0; }
+  .ph .cols > div:last-child { background:#f5f7fa; border:0; }
+  .ph.tgt { border:0; background:var(--accsoft); border-radius:16px; }
+  .ph.tgt .cols > div { background:#fff; }
+  .v { font-size:1.2rem; }
+  .btn { border-radius:12px; font-weight:600; cursor:pointer; }
+  .lnk { cursor:pointer; }
+  .alg { border:0; border-radius:14px; }
+  .emp .opt { border-left-width:4px; border-radius:2px; padding-left:12px; }
+  details summary { font-weight:600; }
+  @media (min-width: 960px) {
+    main { max-width:1180px; padding:12px 28px 40px; }
+    h1 { margin-top:36px; }
+    .tabs { max-width:520px; }
+    .layout { display:grid; grid-template-columns:minmax(380px, 440px) 1fr; gap:20px; align-items:start; }
+    .layout.one { grid-template-columns:1fr; }
+    .layout.one .colL { display:none; }
+    .colR { position:sticky; top:16px; max-height:calc(100vh - 32px); overflow:auto; border-radius:18px; }
+    .layout.one .colR { position:static; max-height:none; overflow:visible; }
+    .sx { margin:0; padding:0; }
+    table.sp { font-size:.9rem; } table.sp th, table.sp td { padding:7px 8px; } table.sp th.d { min-width:180px; max-width:220px; font-size:.9rem; }
+    .v { font-size:1.45rem; }
+    .dt { width:14px; height:14px; } .cx { width:5px; height:5px; }
+  }
+  table.sp tr.gh th { height:auto; font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; color:var(--acc); border-bottom:2px solid var(--accsoft); padding-top:0; }
+  table.sp tbody td:nth-child(9), table.sp tbody td:nth-child(15), table.sp tbody td:nth-child(16) { border-left:1px dashed var(--line); }
+  table.sp tbody tr:not(.g):hover td, table.sp tbody tr:not(.g):hover th { background:#f5f8fb; }
 </style>
 </head>
 <body>
@@ -104,6 +148,8 @@
     <button type="button" data-v="spec" aria-pressed="false">Φάσμα</button>
   </div>
 
+  <div class="layout" id="layout">
+  <div class="colL">
   <form class="card" id="pat" autocomplete="off" onsubmit="return false">
     <div class="row">
       <div><label for="ay">Έτη</label><input type="number" id="ay" min="0" max="17" step="1" inputmode="numeric" placeholder="0"></div>
@@ -117,10 +163,8 @@
     </div>
     <p class="note" id="patInfo"></p>
   </form>
-
   <!-- ΔΟΣΕΙΣ -->
-  <div id="tabDose">
-    <form class="card" id="f" autocomplete="off" onsubmit="return false">
+    <form data-tab="dose" class="card" id="f" autocomplete="off" onsubmit="return false">
       <label for="drug">Φάρμακο</label>
       <select id="drug"></select>
       <div id="indBox"><label for="ind">Ένδειξη ή βαρύτητα</label><select id="ind"></select></div>
@@ -151,26 +195,8 @@
       <div class="chk"><label><input type="checkbox" id="renal"> Νεφρική ανεπάρκεια</label></div>
       <div id="crBox" class="hidden"><label for="cr">Κρεατινίνη ορού (mg/dl), προαιρετικά</label><input type="number" id="cr" min="0.05" max="20" step="0.01" inputmode="decimal" placeholder="για eGFR"></div>
     </form>
-
-    <section class="card" id="out" aria-live="polite"><p class="note">Συμπλήρωσε ηλικία και βάρος.</p></section>
-
-    <section class="card" id="prCard">
-      <details id="prDet"><summary>Εκτύπωση για τους γονείς</summary>
-        <div class="row">
-          <div><label for="prStart">Έναρξη</label><input type="date" id="prStart"></div>
-          <div><label for="prDays">Ημέρες</label><input type="number" id="prDays" min="1" max="90" step="1" inputmode="numeric" placeholder="π.χ. 7"></div>
-        </div>
-        <label for="prNote">Σημειώσεις (προαιρετικά)</label>
-        <textarea id="prNote" rows="3" placeholder="π.χ. Ανακινήστε το φιαλίδιο. Φυλάξτε στο ψυγείο."></textarea>
-        <button type="button" class="btn" id="prBtn">Εκτύπωση ή PDF</button>
-        <p class="note" id="prMsg">Το όνομα του παιδιού γράφεται με το χέρι. Τίποτα δεν αποθηκεύεται.</p>
-      </details>
-    </section>
-  </div>
-
   <!-- ΕΜΠΕΙΡΙΚΗ -->
-  <div id="tabEmp" class="hidden">
-    <form class="card" autocomplete="off" onsubmit="return false">
+    <form data-tab="emp" class="card hidden" autocomplete="off" onsubmit="return false">
       <label for="inf">Λοίμωξη</label>
       <select id="inf"></select>
       <label for="grp">Ηλικιακή ομάδα</label>
@@ -183,12 +209,24 @@
         <option value="2">Ναι, σοβαρή (αναφυλαξία, SJS κ.ά.)</option>
       </select>
     </form>
-    <section class="card emp" id="empOut"></section>
   </div>
-
-  <!-- ΦΑΣΜΑ -->
-  <div id="tabSpec" class="hidden">
-    <section class="card" id="specOut"></section>
+  <div class="colR">
+    <section data-tab="dose" class="card" id="out" aria-live="polite"><p class="note">Συμπλήρωσε ηλικία και βάρος.</p></section>
+    <section data-tab="dose" class="card" id="prCard">
+      <details id="prDet"><summary>Εκτύπωση για τους γονείς</summary>
+        <div class="row">
+          <div><label for="prStart">Έναρξη</label><input type="date" id="prStart"></div>
+          <div><label for="prDays">Ημέρες</label><input type="number" id="prDays" min="1" max="90" step="1" inputmode="numeric" placeholder="π.χ. 7"></div>
+        </div>
+        <label for="prNote">Σημειώσεις (προαιρετικά)</label>
+        <textarea id="prNote" rows="3" placeholder="π.χ. Ανακινήστε το φιαλίδιο. Φυλάξτε στο ψυγείο."></textarea>
+        <button type="button" class="btn" id="prBtn">Εκτύπωση ή PDF</button>
+        <p class="note" id="prMsg">Το όνομα του παιδιού γράφεται με το χέρι. Τίποτα δεν αποθηκεύεται.</p>
+      </details>
+    </section>
+    <section data-tab="emp" class="card emp hidden" id="empOut"></section>
+    <section data-tab="spec" class="card hidden" id="specOut"></section>
+  </div>
   </div>
 
   <div id="sheet"></div>
@@ -213,7 +251,7 @@
     </details>
   </section>
 
-  <p class="foot"><strong>Μη πιστοποιημένο εργαλείο</strong>, όχι ιατροτεχνολογικό προϊόν· δεν αντικαθιστά την SmPC, το πρωτόκολλο του νοσοκομείου και την κλινική κρίση. Οι εμπειρικές συστάσεις δεν λαμβάνουν υπόψη τα τοπικά δεδομένα αντοχής. Δεν αποθηκεύεται και δεν αποστέλλεται κανένα δεδομένο· η συσκευή κρατά μόνο αντίγραφο της σελίδας για χρήση χωρίς σήμα. Έκδοση 1.1, 19/12/2026.</p>
+  <p class="foot"><strong>Μη πιστοποιημένο εργαλείο</strong>, όχι ιατροτεχνολογικό προϊόν· δεν αντικαθιστά την SmPC, το πρωτόκολλο του νοσοκομείου και την κλινική κρίση. Οι εμπειρικές συστάσεις δεν λαμβάνουν υπόψη τα τοπικά δεδομένα αντοχής. Δεν αποθηκεύεται και δεν αποστέλλεται κανένα δεδομένο· η συσκευή κρατά μόνο αντίγραφο της σελίδας για χρήση χωρίς σήμα. Έκδοση 1.2, 19/12/2026.</p>
 </main>
 
 <script>
@@ -1117,7 +1155,7 @@ function renderSpec() {
   const sym = v => '<span class="dt c' + (v === "" || v === undefined ? "x" : v) + '"></span>';
   const used = {};
   let h = '<h2>Φάσμα ανά φάρμακο</h2><p class="note" style="margin-top:0"><span class="dt c2"></span> συνήθως ευαίσθητο &nbsp; <span class="dt c1"></span> πιθανή επίκτητη αντοχή &nbsp; <span class="dt c0"></span> εγγενώς ανθεκτικό &nbsp; <span class="dt cx"></span> δεν αναφέρεται. Από τις κατηγορίες της SmPC (5.1), όχι από τοπικά δεδομένα.</p>';
-  h += '<div class="sx"><table class="sp"><thead><tr><th class="d"></th>' + ORG.map(o => "<th><span>" + o + "</span></th>").join("") + "</tr></thead><tbody>";
+  h += '<div class="sx"><table class="sp"><thead><tr class="gh"><th class="d"></th><th colspan="7">Gram θετικά</th><th colspan="6">Gram αρνητικά</th><th>Αναερόβια</th><th>Άτυπα</th></tr><tr><th class="d"></th>' + ORG.map(o => "<th><span>" + o + "</span></th>").join("") + "</tr></thead><tbody>";
   SPEC.forEach(r => {
     if (r.length === 1) { h += '<tr class="g"><th class="d" colspan="1">' + r[0] + '</th><td colspan="' + ORG.length + '"></td></tr>'; return; }
     const cells = r[2].split(",");
@@ -1142,14 +1180,17 @@ function renderPat() {
   }
   $("patInfo").textContent = t;
 }
+function showTab() {
+  document.querySelectorAll("[data-tab]").forEach(e => e.classList.toggle("hidden", e.dataset.tab !== state.tab));
+  $("pat").classList.toggle("hidden", state.tab === "spec"); $("layout").classList.toggle("one", state.tab === "spec");
+}
 function render() { renderPat(); if (state.tab === "dose") renderDose(); else if (state.tab === "emp") renderEmp(); else renderSpec(); }
 
 /* ---------- Συμβάντα ---------- */
 $("refs").innerHTML = refOrder.map(k => '<li id="ref-' + k + '">' + REFS[k][0] + ' <a href="' + REFS[k][1] + '" rel="noreferrer" target="_blank">σύνδεσμος</a></li>').join("");
 fillDrugs(); fillDrugOpts(); fillInf(); fillGrp(true);
 $("tabSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.tab = b.dataset.v; setSeg("tabSeg", state.tab);
-  $("tabDose").classList.toggle("hidden", state.tab !== "dose"); $("tabEmp").classList.toggle("hidden", state.tab !== "emp"); $("tabSpec").classList.toggle("hidden", state.tab !== "spec");
-  $("pat").classList.toggle("hidden", state.tab === "spec"); if (state.tab === "emp") fillGrp(true); render(); });
+  showTab(); if (state.tab === "emp") fillGrp(true); render(); });
 $("modeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.mode = b.dataset.v; setSeg("modeSeg", state.mode);
   $("chkBox").classList.toggle("hidden", state.mode !== "chk"); $("tgtBox").classList.toggle("hidden", state.mode === "chk"); renderDose(); });
 $("nSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.n = Number(b.dataset.v); renderDose(); });
@@ -1163,7 +1204,7 @@ $("alg").addEventListener("change", renderEmp);
 $("empOut").addEventListener("click", e => {
   const b = e.target.closest("button.lnk"); if (!b) return;
   $("drug").value = b.dataset.d; fillDrugOpts(b.dataset.i); $("tgt").value = "";
-  state.tab = "dose"; setSeg("tabSeg", "dose"); $("tabDose").classList.remove("hidden"); $("tabEmp").classList.add("hidden"); $("tabSpec").classList.add("hidden"); $("pat").classList.remove("hidden");
+  state.tab = "dose"; setSeg("tabSeg", "dose"); showTab();
   render(); $("f").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 $("prBtn").addEventListener("click", doPrint);
