@@ -171,6 +171,7 @@
       <div id="formBox"><label for="form">Μορφή</label><select id="form"></select></div>
       <div id="concBox" class="hidden"><label for="conc">Συγκέντρωση (mg/ml)</label><input type="number" id="conc" min="0.1" step="0.1" inputmode="decimal" placeholder="π.χ. 100"></div>
       <div id="nBox" class="hidden"><label>Λήψεις την ημέρα</label><div class="seg" id="nSeg"></div></div>
+      <div id="rBox" class="hidden"><label>Σχήμα</label><div class="seg" id="rSeg"></div></div>
 
       <label>Τι θέλεις να κάνεις;</label>
       <div class="seg" id="modeSeg">
@@ -251,13 +252,13 @@
     </details>
   </section>
 
-  <p class="foot"><strong>Μη πιστοποιημένο εργαλείο</strong>, όχι ιατροτεχνολογικό προϊόν· δεν αντικαθιστά την SmPC, το πρωτόκολλο του νοσοκομείου και την κλινική κρίση. Οι εμπειρικές συστάσεις δεν λαμβάνουν υπόψη τα τοπικά δεδομένα αντοχής. Δεν αποθηκεύεται και δεν αποστέλλεται κανένα δεδομένο· η συσκευή κρατά μόνο αντίγραφο της σελίδας για χρήση χωρίς σήμα. Έκδοση 1.3, 25/12/2026.</p>
+  <p class="foot"><strong>Μη πιστοποιημένο εργαλείο</strong>, όχι ιατροτεχνολογικό προϊόν· δεν αντικαθιστά την SmPC, το πρωτόκολλο του νοσοκομείου και την κλινική κρίση. Οι εμπειρικές συστάσεις δεν λαμβάνουν υπόψη τα τοπικά δεδομένα αντοχής. Δεν αποθηκεύεται και δεν αποστέλλεται κανένα δεδομένο· η συσκευή κρατά μόνο αντίγραφο της σελίδας για χρήση χωρίς σήμα. Έκδοση 1.4, 25/12/2026.</p>
 </main>
 
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const state = { tab: "dose", mode: "new", n: null };
+const state = { tab: "dose", mode: "new", n: null, alt: null, altKey: "" };
 
 /* ---------- Βιβλιογραφία ---------- */
 const EMC = id => "https://www.medicines.org.uk/emc/product/" + id + "/smpc";
@@ -653,7 +654,7 @@ const DRUGS = [
   notes: ["Στρεπτόκοκκος ομάδας Α: τουλάχιστον 10 ημέρες (FDA)."],
   renal: "CrCl ≥60: κανονική δόση. Για μικρότερη, πίνακας μόνο για ενήλικες στην ετικέτα." },
 
-{ id: "azm", g: "PO", name: "Αζιθρομυκίνη (Zithromax)", forms: [{ l: "Εναιώρημα 200 mg/5 ml", c: 40 }, { l: "Δισκίο 250 mg", tab: 250 }, { l: "Δισκίο 500 mg", tab: 500 }],
+{ id: "azm", g: "PO", fixDays: true, name: "Αζιθρομυκίνη (Zithromax)", forms: [{ l: "Εναιώρημα 200 mg/5 ml", c: 40 }, { l: "Δισκίο 250 mg", tab: 250 }, { l: "Δισκίο 500 mg", tab: 500 }],
   ind: [["cap", "Πνευμονία, παραρρινοκολπίτιδα, δέρμα"], ["aom", "Οξεία μέση ωτίτιδα"], ["phar", "Στρεπτοκοκκική φαρυγγίτιδα (≥2 ετών)"], ["pert", "Κοκκύτης (<6 μηνών)"], ["chl", "Χλαμύδια (<6 μηνών)"]],
   rule(p, i) {
     if (i === "pert" || i === "chl") {
@@ -663,9 +664,9 @@ const DRUGS = [
     if (p.ageM < 6) return NA("Η SmPC δεν έχει τεκμηριώσει ασφάλεια κάτω από 6 μηνών.", ["azm"]);
     if (p.w >= 45) return [{ t: "≥45 kg", fx: [500, 500], q: 24, days: 3, src: ["azm"], note: "Ή 500 mg την 1η ημέρα και 250 mg τις ημέρες 2–5." }];
     if (i === "phar") { if (p.ageY < 2) return NA("Η SmPC δίνει το σχήμα φαρυγγίτιδας από 2 ετών.", ["azm"]);
-      return [{ t: "Σχήμα 3 ημερών", dose: [20, 20], q: 24, days: 3, maxD: 500, src: ["azm"] }, { t: "ή σχήμα 5 ημερών", dose: [12, 12], q: 24, days: 5, maxD: 500, src: ["azm"] }]; }
-    const r = [{ t: "Σχήμα 3 ημερών", dose: [10, 10], q: 24, days: 3, maxD: 500, src: ["azm"] }, { t: "ή 5 ημέρες: 1η ημέρα", dose: [10, 10], q: 24, days: 1, maxD: 500, src: ["azm"] }, { t: "ημέρες 2–5", dose: [5, 5], q: 24, days: 4, maxD: 500, src: ["azm"] }];
-    if (i === "aom") r.unshift({ t: "Εφάπαξ δόση", dose: [30, 30], q: 24, once: true, days: 1, maxD: 1500, src: ["azm"] });
+      return [{ t: "Σχήμα 3 ημερών", alt: "3 ημέρες", dose: [20, 20], q: 24, days: 3, maxD: 500, src: ["azm"] }, { t: "ή σχήμα 5 ημερών", alt: "5 ημέρες", dose: [12, 12], q: 24, days: 5, maxD: 500, src: ["azm"] }]; }
+    const r = [{ t: "Σχήμα 3 ημερών", alt: "3 ημέρες", dose: [10, 10], q: 24, days: 3, maxD: 500, src: ["azm"] }, { t: "ή 5 ημέρες: 1η ημέρα", alt: "5 ημέρες", dose: [10, 10], q: 24, days: 1, maxD: 500, src: ["azm"] }, { t: "ημέρες 2–5", alt: "5 ημέρες", dose: [5, 5], q: 24, days: 4, maxD: 500, src: ["azm"] }];
+    if (i === "aom") r.unshift({ t: "Εφάπαξ δόση", alt: "Εφάπαξ", dose: [30, 30], q: 24, once: true, days: 1, maxD: 1500, src: ["azm"] });
     return r;
   },
   notes: ["Μέγιστο 500 mg/ημέρα (εκτός της εφάπαξ δόσης 30 mg/kg, έως 1500 mg) και 1500 mg συνολικά (SmPC).", "Παράταση QT· προσοχή με άλλα φάρμακα που την παρατείνουν."],
@@ -825,6 +826,8 @@ function fillDrugOpts(keepInd) {
   state.n = null;
 }
 let lastPrint = null;
+const PR_RANGE = "Η δόση είναι εύρος: γράψε δόση-στόχο για να εκτυπωθεί μία τιμή.";
+let prWhy = PR_RANGE; /* γιατί δεν τυπώνεται */
 const AWARE = { A: ["amp", "amcIV", "amc7", "amc4", "sam", "gen", "amk", "cli", "sxt", "nit", "amx"], W: ["cxmIV", "cxmPO", "ctx", "cro", "caz", "cfm", "tzp", "mem", "van", "azm", "clr"], R: ["lzd"] };
 const AWL = { A: ["Access", "1η γραμμή, μικρότερος κίνδυνος αντοχής"], W: ["Watch", "μεγαλύτερος κίνδυνος αντοχής, για επιλεγμένες ενδείξεις"], R: ["Reserve", "έσχατη λύση για πολυανθεκτικά"] };
 function awareHtml(d) {
@@ -849,15 +852,25 @@ function renderDose() {
   const f = curForm(d);
   $("concBox").classList.toggle("hidden", !f.custom);
   $("curMlBox").classList.toggle("hidden", !(f.c > 0));
-  lastPrint = null; copyTxt = "";
+  lastPrint = null; copyTxt = ""; prWhy = PR_RANGE; $("rBox").classList.add("hidden");
   if (p.empty) { out.innerHTML = '<p class="note">Συμπλήρωσε ηλικία και βάρος.</p>'; $("nBox").classList.add("hidden"); return; }
   if (p.err) { out.innerHTML = '<p class="bad">' + p.err + "</p>"; return; }
   if (needsGa(d, $("ind").value, p, f)) { out.innerHTML = '<p class="bad">Γράψε την ηλικία κύησης: σε αυτή την ηλικία η δόση εξαρτάται από αυτήν (τελειόμηνο: 40).</p>'; $("nBox").classList.add("hidden"); return; }
-  const res = d.rule(p, $("ind").value, f);
+  let res = d.rule(p, $("ind").value, f);
   let h = "";
   if (res.na) {
     $("nBox").classList.add("hidden");
     out.innerHTML = awareHtml(d) + '<p class="warn">' + res.na + " " + cite(res.src) + "</p>" + extras(d, p); return;
+  }
+  /* Εναλλακτικά σχήματα: δίνεται ένα από αυτά, ποτέ το ένα μετά το άλλο */
+  const alts = res.map(r => r.alt).filter((a, k, l) => a && l.indexOf(a) === k), key = d.id + "|" + $("ind").value;
+  if (state.altKey !== key || alts.indexOf(state.alt) < 0) { state.alt = null; state.altKey = key; }
+  const pick = alts.length > 1 && !state.alt;
+  if (alts.length > 1) {
+    $("rBox").classList.remove("hidden");
+    $("rSeg").innerHTML = alts.map(a => '<button type="button" data-v="' + a + '" aria-pressed="' + (a === state.alt) + '">' + a + "</button>").join("");
+    if (state.alt) res = res.filter(r => r.alt === state.alt).map(r => Object.assign({}, r, { t: r.t.replace(/^ή /, "") }));
+    else prWhy = "Διάλεξε σχήμα για να εκτυπωθεί.";
   }
   const r0 = res[0];
   const opts = r0.n && !r0.q ? r0.n : null;
@@ -870,9 +883,9 @@ function renderDose() {
   if (state.mode === "chk") { h += checkHtml(d, p, f, res); }
   else {
     res.forEach(r => h += phaseHtml(r, p, d, f));
-    const tgt = num("tgt"), rk = res.find(r => (r.dose || r.day) && !r.once);
+    const tgt = num("tgt"), rk = pick || (alts.length > 1 && res.length > 1) ? null : res.find(r => (r.dose || r.day) && !r.once);
     if (tgt !== null && tgt > 0) {
-      if (!rk) h += '<p class="note">Η δόση-στόχος σε mg/kg δεν εφαρμόζεται σε σχήμα σταθερής δόσης.</p>';
+      if (!rk) h += '<p class="' + (alts.length > 1 ? "warn" : "note") + '">' + (pick ? "Διάλεξε σχήμα για να εφαρμοστεί η δόση-στόχος." : alts.length > 1 ? "Η δόση-στόχος δεν εφαρμόζεται σε αυτό το σχήμα: ισχύει η δόση της πηγής." : "Η δόση-στόχος σε mg/kg δεν εφαρμόζεται σε σχήμα σταθερής δόσης.") + "</p>";
       else {
         const n = regN(rk), per = tgt * p.w / n, dr = dayRangeKg(rk, p), cc = calc(rk, p);
         let msg;
@@ -882,16 +895,17 @@ function renderDose() {
         else msg = '<p class="okc">Μέσα στο εύρος της πηγής.</p>';
         h = phaseHtml(rk, p, d, f, Math.min(per, cc.maxD)) + msg + h;
         lastPrint = { d: d, f: f, rows: [{ t: rk.t, mg: Math.min(per, cc.maxD), maxD: cc.maxD, n: n, once: rk.once, days: rk.days }] };
+        if (d.fixDays && tgt > dr[1] + 1e-6) { lastPrint = null; prWhy = "Δεν τυπώνεται: η δόση-στόχος είναι πάνω από το εύρος της πηγής."; }
       }
     }
-    if (!lastPrint) {
+    if (!lastPrint && !pick && prWhy === PR_RANGE) {
       const rows = res.map(r => { const c = calc(r, p); return { t: r.t, mg: c.lo, mg2: c.hi, maxD: c.maxD, n: c.n, once: r.once, days: r.days }; });
       if (rows.every(x => Math.abs(x.mg - x.mg2) < 1e-6)) lastPrint = { d: d, f: f, rows: rows };
     }
   }
   copyTxt = state.mode === "chk" ? "" : buildCopy(d, p, f, res, lastPrint && lastPrint.rows.length === 1 && num("tgt") ? lastPrint.rows[0].mg : null);
   out.innerHTML = awareHtml(d) + h + (copyTxt ? '<button type="button" class="lnk" id="cpBtn">Αντιγραφή σχήματος</button> <span class="note" id="cpMsg"></span>' : "") + extras(d, p);
-  $("prMsg").innerHTML = lastPrint ? "Το όνομα του παιδιού γράφεται με το χέρι. Τίποτα δεν αποθηκεύεται." : '<span class="warn">Η δόση είναι εύρος: γράψε δόση-στόχο για να εκτυπωθεί μία τιμή.</span>';
+  $("prMsg").innerHTML = lastPrint ? "Το όνομα του παιδιού γράφεται με το χέρι. Τίποτα δεν αποθηκεύεται." : '<span class="warn">' + prWhy + "</span>";
 }
 /* ---------- Αλληλεπιδράσεις (SmPC 4.3–4.5, FDA 7) ---------- */
 // [κείμενο, πηγή, 1 = σοβαρό]
@@ -975,7 +989,7 @@ function euDate(iso) { if (!iso) return ""; const [y, m, d] = iso.split("-"); re
 function addDays(iso, k) { const t = new Date(iso + "T12:00:00"); t.setDate(t.getDate() + k); return t.toISOString().slice(0, 10); }
 function doPrint() {
   renderDose();
-  if (!lastPrint) { $("prMsg").innerHTML = '<span class="bad">Γράψε δόση-στόχο: η δόση είναι εύρος.</span>'; return; }
+  if (!lastPrint) { $("prMsg").innerHTML = '<span class="bad">' + prWhy + "</span>"; return; }
   const L = lastPrint, f = L.f, start = $("prStart").value, daysIn = num("prDays");
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let off = 0;
@@ -985,7 +999,7 @@ function doPrint() {
   const rows = L.rows.map((r, ri) => {
     const amt = f.c > 0 ? mlTxt(r.mg / f.c) + " ml (" + mgTxt(r.mg) + " mg)" : f.tab ? fits[ri].txt + (f.mix ? "" : " (" + mgTxt(fits[ri].mg) + " mg)") : mgTxt(r.mg) + " mg";
     const how = r.once ? "Μία φορά" : r.n >= 1 ? fmt(r.n, 0) + " φορές την ημέρα" + (r.n === 5 ? " (περίπου ανά 4 ώρες, όχι τη νύχτα)" : ", κάθε " + fmt(24 / r.n, 0) + " ώρες") : "κάθε " + fmt(24 / r.n, 0) + " ώρες";
-    const days = (L.rows.length === 1 && daysIn) ? daysIn : r.days;
+    const days = (L.rows.length === 1 && daysIn && !L.d.fixDays) ? daysIn : r.days;
     let when = days ? days + (days === 1 ? " ημέρα" : " ημέρες") : "";
     if (start && days) { const a = addDays(start, off), b = addDays(start, off + days - 1); when += "<br>" + euDate(a) + (days > 1 ? " έως " + euDate(b) : ""); off += days; }
     return "<tr>" + (L.rows.length > 1 ? "<td>" + esc(r.t) + "</td>" : "") + "<td><b>" + amt + "</b></td><td>" + how + "</td><td>" + when + "</td></tr>";
@@ -996,6 +1010,7 @@ function doPrint() {
     "<table><thead><tr>" + (L.rows.length > 1 ? "<th></th>" : "") + "<th>Πόσο κάθε φορά</th><th>Πόσο συχνά</th><th>Για πόσο</th></tr></thead><tbody>" + rows + "</tbody></table>" +
     ($("prNote").value.trim() ? "<p><b>Σημειώσεις:</b> " + esc($("prNote").value.trim()).replace(/\n/g, "<br>") + "</p>" : "") +
     "<p style=\"font-size:9pt;color:#555\">Ημερομηνία: " + euDate(new Date().toISOString().slice(0, 10)) + ". Ακολουθήστε τις οδηγίες του γιατρού σας. Υπογραφή γιατρού: ____________________</p>";
+  if (L.d.fixDays && daysIn && daysIn !== L.rows.reduce((s, r) => s + r.days, 0)) $("prMsg").innerHTML = '<span class="warn">Η διάρκεια στο φύλλο είναι του σχήματος, όχι οι ημέρες που έγραψες.</span>';
   window.print();
 }
 
@@ -1240,6 +1255,7 @@ $("modeSeg").addEventListener("click", e => { const b = e.target.closest("button
   $("chkBox").classList.toggle("hidden", state.mode !== "chk"); $("tgtBox").classList.toggle("hidden", state.mode === "chk"); renderDose(); });
 $("nSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.n = Number(b.dataset.v); renderDose(); });
 $("drug").addEventListener("change", () => { fillDrugOpts(); $("tgt").value = ""; renderDose(); });
+$("rSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.alt = state.alt === b.dataset.v ? null : b.dataset.v; renderDose(); });
 $("ind").addEventListener("change", () => { state.n = null; renderDose(); });
 for (const id of ["form", "conc", "tgt", "curMg", "curMl", "curN", "renal", "cr"]) { $(id).addEventListener("input", renderDose); $(id).addEventListener("change", renderDose); }
 for (const id of ["ay", "am", "ad", "w", "ga", "h"]) $(id).addEventListener("input", () => { if (state.tab === "emp") fillGrp(true); render(); });
