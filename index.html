@@ -257,7 +257,7 @@
     </details>
   </section>
 
-  <p class="foot"><strong>Μη πιστοποιημένο εργαλείο</strong>, όχι ιατροτεχνολογικό προϊόν· δεν αντικαθιστά την SmPC, το πρωτόκολλο του νοσοκομείου και την κλινική κρίση. Οι εμπειρικές συστάσεις δεν λαμβάνουν υπόψη τα τοπικά δεδομένα αντοχής. Δεν αποθηκεύεται και δεν αποστέλλεται κανένα δεδομένο· η συσκευή κρατά μόνο αντίγραφο της σελίδας για χρήση χωρίς σήμα. Έκδοση 1.5, 25/12/2026.</p>
+  <p class="foot"><strong>Μη πιστοποιημένο εργαλείο</strong>, όχι ιατροτεχνολογικό προϊόν· δεν αντικαθιστά την SmPC, το πρωτόκολλο του νοσοκομείου και την κλινική κρίση. Οι εμπειρικές συστάσεις δεν λαμβάνουν υπόψη τα τοπικά δεδομένα αντοχής. Δεν αποθηκεύεται και δεν αποστέλλεται κανένα δεδομένο· η συσκευή κρατά μόνο αντίγραφο της σελίδας για χρήση χωρίς σήμα. Έκδοση 1.5.1, 25/12/2026.</p>
 </main>
 
 <script>
@@ -379,8 +379,8 @@ function isNeo(p) { return p.ageD <= 28 || p.pma < 45; }
 /* Χωρίς ηλικία κύησης: αλλάζει το σχήμα αν το βρέφος ήταν πρόωρο; */
 function needsGa(d, i, p, f) {
   if (p.gaSet || p.ageD > 200) return false;
-  const base = JSON.stringify(regimen(d, p, i, f));
-  for (let g = 22; g < 40; g++) if (JSON.stringify(regimen(d, Object.assign({}, p, { ga: g, pma: g + p.ageD / 7 }), i, f)) !== base) return true;
+  const sig = q => { const x = regimen(d, q, i, f); return JSON.stringify(x) + gapTxt(d, q, i, x); }, base = sig(p);
+  for (let g = 22; g < 40; g++) if (sig(Object.assign({}, p, { ga: g, pma: g + p.ageD / 7 })) !== base) return true;
   return isNeo(p);
 }
 function pmaTxt(p) { const wk = Math.floor(p.pma + 1e-9), dd = Math.round((p.pma - wk) * 7); return wk + "+" + (dd === 7 ? 0 : dd); }
@@ -1028,6 +1028,28 @@ function regimen(d, p, i, f) {
   const r = d.rule(p, d.ind.some(k => k[0] === i) ? i : (BOOK[d.id].toS || {})[i] || d.ind[0][0], f); r.fb = x.fb; return r;
 }
 
+/* Επιλογή SmPC: οι μεγάλες διαφορές από τα βιβλία. Δείχνουν προειδοποίηση και δεν τυπώνονται.
+   Η τιμή είναι η ένδειξη των βιβλίων με την οποία γίνεται η σύγκριση. */
+const GAP = {
+  acvIV: (p, i) => p.ageM < 3 || (i === "hse" && p.ageY < 12) ? i : null,
+  ose: (p, i) => p.ga < 37 && p.pma < 41 ? i : null,
+  amp: (p, i) => i === "sep" || i === "men" ? i : null,
+  amx: (p, i) => p.ageD <= 28 || i === "phar" ? i : null,
+  cro: (p, i) => p.ageD > 28 && (i === "cap" || i === "bone") ? "cap" : null,
+  van: p => bNeo(p) || p.ageY >= 12 ? null : "sev"
+};
+function gapTxt(d, p, i, res) {
+  const bi = state.src === "smpc" && !res.na && GAP[d.id] ? GAP[d.id](p, i) : null;
+  if (!bi) return "";
+  const b = BOOK[d.id].rule(p, bi, {}); if (b.fb) return "";
+  if (b.na) return "Τα βιβλία δεν τη δίνουν εδώ. " + b.na;
+  const top = l => Math.max.apply(null, l.filter(r => !r.once).map(r => { const c = calc(r, p); return c.hi * c.n; }));
+  const S = top(res), B = top(b); if (Math.abs(S / B - 1) <= 0.1) return "";
+  const x = b[0], c = calc(x, p), per = x.day ? x.day.map(v => v / c.n) : x.dose;
+  return "Μεγάλη διαφορά από τα βιβλία: εδώ βγαίνουν έως " + mgTxt(S) + " mg/ημέρα, στα βιβλία έως " + mgTxt(B) + ". Δόση βιβλίων: " +
+    (per ? rng(per[0], per[1], v => fmt(v, 1)) + " mg/kg " : rng(c.lo, c.hi, mgTxt) + " mg ") + nTxt(c.n) + (c.maxD < Infinity ? ", έως " + mgTxt(c.maxD) + " mg ανά λήψη" : "") + " (" + x.pg + ").";
+}
+
 /* ---------- Υπολογισμός σχήματος ---------- */
 function regN(r) { if (r.q) return 24 / r.q; const opts = r.n || [1]; return (state.n && opts.indexOf(state.n) >= 0) ? state.n : opts[0]; }
 function calc(r, p) {
@@ -1152,6 +1174,7 @@ function renderDose() {
   if (needsGa(d, $("ind").value, p, f)) { out.innerHTML = '<p class="bad">Γράψε την ηλικία κύησης: σε αυτή την ηλικία η δόση εξαρτάται από αυτήν (τελειόμηνο: 40).</p>'; $("nBox").classList.add("hidden"); return; }
   let res = regimen(d, p, $("ind").value, f);
   const fb = res.fb ? '<p class="warn">Δόση από την SmPC. ' + res.fb + "</p>" : "";
+  const gap = gapTxt(d, p, $("ind").value, res), gapH = gap ? '<p class="bad gap">' + gap + "</p>" : "";
   let h = fb;
   if (res.na) {
     $("nBox").classList.add("hidden");
@@ -1198,8 +1221,10 @@ function renderDose() {
       if (rows.every(x => Math.abs(x.mg - x.mg2) < 1e-6)) lastPrint = { d: d, f: f, rows: rows };
     }
   }
+  if (gap) { lastPrint = null; prWhy = "Δεν τυπώνεται: η δόση απέχει πολύ από τα βιβλία. Διάλεξε πηγή «Βιβλία»."; }
   copyTxt = state.mode === "chk" ? "" : buildCopy(d, p, f, res, lastPrint && lastPrint.rows.length === 1 && num("tgt") ? lastPrint.rows[0].mg : null);
-  out.innerHTML = awareHtml(d) + h + (copyTxt ? '<button type="button" class="lnk" id="cpBtn">Αντιγραφή σχήματος</button> <span class="note" id="cpMsg"></span>' : "") + extras(d, p, fb);
+  if (gap && copyTxt) copyTxt += "\nΠροσοχή. " + gap;
+  out.innerHTML = awareHtml(d) + gapH + h + (copyTxt ? '<button type="button" class="lnk" id="cpBtn">Αντιγραφή σχήματος</button> <span class="note" id="cpMsg"></span>' : "") + extras(d, p, fb);
   $("prMsg").innerHTML = lastPrint ? "Το όνομα του παιδιού γράφεται με το χέρι. Τίποτα δεν αποθηκεύεται." : '<span class="warn">' + prWhy + "</span>";
 }
 /* ---------- Αλληλεπιδράσεις (SmPC 4.3–4.5, FDA 7) ---------- */
