@@ -158,7 +158,7 @@
     </div>
     <div class="row">
       <div><label for="w">Βάρος (kg)</label><input type="number" id="w" min="0.3" max="150" step="0.01" inputmode="decimal" placeholder="π.χ. 12,5"></div>
-      <div id="gaBox"><label for="ga">Ηλικία κύησης (εβδ.)</label><input type="number" id="ga" min="22" max="42" step="1" inputmode="numeric" placeholder="40"></div>
+      <div id="gaBox"><label for="ga">Ηλικία κύησης (εβδ.)</label><input type="number" id="ga" min="22" max="42" step="1" inputmode="numeric"></div>
       <div id="hBox"><label for="h">Ύψος (cm)</label><input type="number" id="h" min="30" max="210" step="0.5" inputmode="decimal" placeholder="προαιρ."></div>
     </div>
     <p class="note" id="patInfo"></p>
@@ -251,7 +251,7 @@
     </details>
   </section>
 
-  <p class="foot"><strong>Μη πιστοποιημένο εργαλείο</strong>, όχι ιατροτεχνολογικό προϊόν· δεν αντικαθιστά την SmPC, το πρωτόκολλο του νοσοκομείου και την κλινική κρίση. Οι εμπειρικές συστάσεις δεν λαμβάνουν υπόψη τα τοπικά δεδομένα αντοχής. Δεν αποθηκεύεται και δεν αποστέλλεται κανένα δεδομένο· η συσκευή κρατά μόνο αντίγραφο της σελίδας για χρήση χωρίς σήμα. Έκδοση 1.2, 19/12/2026.</p>
+  <p class="foot"><strong>Μη πιστοποιημένο εργαλείο</strong>, όχι ιατροτεχνολογικό προϊόν· δεν αντικαθιστά την SmPC, το πρωτόκολλο του νοσοκομείου και την κλινική κρίση. Οι εμπειρικές συστάσεις δεν λαμβάνουν υπόψη τα τοπικά δεδομένα αντοχής. Δεν αποθηκεύεται και δεν αποστέλλεται κανένα δεδομένο· η συσκευή κρατά μόνο αντίγραφο της σελίδας για χρήση χωρίς σήμα. Έκδοση 1.3, 25/12/2026.</p>
 </main>
 
 <script>
@@ -271,6 +271,7 @@ const REFS = {
   amc4:  ["emc. Augmentin 250/62 SF suspension: SmPC, αναθ. 17/11/2026.", EMC(279)],
   amc7:  ["emc. Augmentin-Duo 400/57 powder for oral suspension: SmPC, αναθ. 08/10/2026.", EMC(10038)],
   amcT:  ["emc. Augmentin 625 mg tablets: SmPC.", EMC(281)],
+  amc875: ["emc. Co-amoxiclav 875 mg/125 mg tablets: SmPC.", EMC(10877)],
   cxmIV: ["emc. Zinacef 750 mg powder for solution for injection or infusion: SmPC, αναθ. 14/06/2024.", EMC(14149)],
   cxmPO: ["emc. Zinnat suspension 125 mg/5 ml: SmPC, αναθ. 15/06/2023.", EMC(3814)],
   ctx:   ["emc. Cefotaxime 1 g powder for solution for injection/infusion: SmPC, αναθ. 25/06/2024.", EMC(8750)],
@@ -334,9 +335,18 @@ function cite(keys) { return keys.map(k => '<a href="#ref-' + k + '">[' + refN(k
 function fmt(x, d) { if (d === undefined) d = 1; return Number(x).toLocaleString("el-GR", { maximumFractionDigits: d, minimumFractionDigits: 0 }); }
 function num(id) { const v = String($(id).value).trim().replace(",", "."); return v === "" ? null : Number(v); }
 function rMg(x) { const s = x < 10 ? 0.1 : x < 100 ? 1 : x < 1000 ? 5 : 10; return Math.round(x / s) * s; }
-function rMl(x) { const s = x < 1 ? 0.05 : x < 10 ? 0.1 : 0.5; return Math.round(x / s) * s; }
+function rMl(x) {
+  let s = x < 1 ? 0.05 : x < 10 ? 0.1 : 0.5;
+  if (x < 1 && Math.abs(Math.round(x / s) * s - x) > 0.05 * x + 1e-9) s = 0.01;
+  if (x < 0.05) s = 0.001;
+  return Math.round(x / s) * s;
+}
+const ML_MIN = 0.1;
+function mlWarn(ml, d) {
+  return ml > 0 && ml < ML_MIN - 1e-9 ? '<div class="s warn">Κάτω από 0,1 ml: δεν μετριέται με ακρίβεια. ' + (d.g === "IV" ? "Αραίωσε πρώτα." : "Χρειάζεται πιο αραιή μορφή.") + "</div>" : "";
+}
 function mgTxt(x) { return fmt(rMg(x), x < 10 ? 1 : 0); }
-function mlTxt(x) { return fmt(rMl(x), 2); }
+function mlTxt(x) { return fmt(rMl(x), x < 0.05 ? 3 : 2); }
 function qTxt(q) { return q <= 24 ? "κάθε " + fmt(q, 0) + " ώρες" : "κάθε " + fmt(q, 0) + " ώρες"; }
 function nTxt(n) { return n >= 1 ? "×" + fmt(n, 0) + " την ημέρα" + (n === 5 ? "" : " (" + qTxt(24 / n) + ")") : qTxt(24 / n); }
 function setSeg(id, v) { for (const x of $(id).querySelectorAll("button")) x.setAttribute("aria-pressed", x.dataset.v === String(v) ? "true" : "false"); }
@@ -354,9 +364,16 @@ function readPat() {
   const ga = gaSet ? gaIn : 40;
   const h = num("h");
   const bsa = h && h >= 30 ? Math.sqrt(h * w / 3600) : null;
-  return { ageD: ageD, ageY: ageD / 365.25, ageM: ageD / 30.44, w: w, ga: ga, gaSet: gaSet, pma: ga + ageD / 7, h: h, bsa: bsa, renal: $("renal").checked };
+  return { ageD: ageD, ageY: y + m / 12 + d / 365, ageM: 12 * y + m + d / 30.44, w: w, ga: ga, gaSet: gaSet, pma: ga + ageD / 7, h: h, bsa: bsa, renal: $("renal").checked };
 }
 function isNeo(p) { return p.ageD <= 28 || p.pma < 45; }
+/* Χωρίς ηλικία κύησης: αλλάζει το σχήμα αν το βρέφος ήταν πρόωρο; */
+function needsGa(d, i, p, f) {
+  if (p.gaSet || p.ageD > 200) return false;
+  const base = JSON.stringify(d.rule(p, i, f));
+  for (let g = 22; g < 40; g++) if (JSON.stringify(d.rule(Object.assign({}, p, { ga: g, pma: g + p.ageD / 7 }), i, f)) !== base) return true;
+  return isNeo(p);
+}
 function pmaTxt(p) { const wk = Math.floor(p.pma + 1e-9), dd = Math.round((p.pma - wk) * 7); return wk + "+" + (dd === 7 ? 0 : dd); }
 
 /* ---------- Δεδομένα φαρμάκων ----------
@@ -378,13 +395,14 @@ function anmfStd(p, kind) {
 const DRUGS = [
 /* ===== ΕΝΔΟΦΛΕΒΙΑ ===== */
 { id: "amp", g: "IV", name: "Αμπικιλλίνη", forms: IVF([["100 mg/ml (ANMF: 500 mg + 4,7 ml)", 100], ["50 mg/ml", 50], ["30 mg/ml (μηνιγγίτιδα)", 30]]),
-  ind: [["std", "Αναπνευστικό, μαλακά μόρια"], ["gu", "Γαστρεντερικό, ουροποιητικό"], ["sep", "Σήψη"], ["men", "Μηνιγγίτιδα"]],
+  ind: [["std", "Ήπια λοίμωξη αναπνευστικού, μαλακών μορίων"], ["pneu", "Σοβαρή πνευμονία (WHO)"], ["gu", "Γαστρεντερικό, ουροποιητικό"], ["sep", "Σήψη"], ["men", "Μηνιγγίτιδα"]],
   rule(p, i) {
     if (isNeo(p)) {
       const q = anmfStd(p, "amp"), m = i === "men";
       return [{ t: "Νεογνό, PMA " + pmaTxt(p) + " εβδ., " + p.ageD + " ημερών", dose: [m ? 100 : 50, m ? 100 : 50], q: q, maxDay: 400 * p.w, src: ["aAmp"], off: true,
         note: "FDA, μηνιγγίτιδα ή σήψη ≤28 ημερών: ≤34 εβδ. και ≤7 ημ. 100 mg/kg/ημ. ÷2· ≤34 εβδ. και 8–28 ημ. 150 mg/kg/ημ. ÷2· >34 εβδ. 150 mg/kg/ημ. ÷3. ANMF: μέγιστο 400 mg/kg/ημέρα." }];
     }
+    if (i === "pneu") return [{ t: "Σοβαρή πνευμονία", dose: [50, 50], q: 8, maxD: 2000, src: ["who"], off: true, note: "WHO AWaRe: 50 mg/kg κάθε 8 ώρες, έως 6 g/ημέρα." }];
     if (i === "sep" || i === "men") return [{ t: i === "men" ? "Μηνιγγίτιδα" : "Σήψη", day: [150, 200], n: [6, 8], src: ["amp"], off: true, note: "FDA: ίδιο σχήμα σε παιδιά και ενήλικες, ανά 3–4 ώρες. Δεν ορίζεται μέγιστη δόση." }];
     if (p.w >= 40) return [{ t: "≥40 kg", fx: i === "gu" ? [500, 500] : [250, 500], q: 6, src: ["amp"], off: true }];
     return [{ t: "<40 kg", day: i === "gu" ? [50, 50] : [25, 50], n: [4, 3], src: ["amp"], off: true, note: "FDA: ανά 6–8 ώρες." }];
@@ -426,10 +444,11 @@ const DRUGS = [
   renal: "Παιδιά: όπως στους ενήλικες· CrCl 10–20 ml/min/1,73 m²: 750 mg ×2· <10: 750 mg ×1 (πίνακας 3 της SmPC, για ενήλικες)." },
 
 { id: "ctx", g: "IV", name: "Κεφοταξίμη (Claforan)", forms: IVF([]),
-  ind: [["std", "Συνήθης λοίμωξη"], ["sev", "Σοβαρή λοίμωξη"], ["men", "Απειλητική για τη ζωή, μηνιγγίτιδα"]],
+  ind: [["std", "Συνήθης λοίμωξη"], ["who", "Σήψη, σοβαρή πνευμονία, ουρολοίμωξη <3 μηνών (WHO)"], ["sev", "Σοβαρή λοίμωξη (SmPC)"], ["men", "Απειλητική για τη ζωή, μηνιγγίτιδα"]],
   rule(p, i) {
     if (isNeo(p)) return [{ t: "Νεογνό, PMA " + pmaTxt(p) + " εβδ., " + p.ageD + " ημερών", dose: [50, 50], q: anmfStd(p, "ctx"), src: ["aCtx", "ctx"], off: true,
       note: "SmPC (απειλητική λοίμωξη): 0–7 ημερών 50 mg/kg κάθε 12 ώρες, 7 ημερών–1 μηνός 50 mg/kg κάθε 8 ώρες. Σε μη απειλητική λοίμωξη η SmPC δίνει έως 50 mg/kg/ημέρα στα νεογνά." }];
+    if (i === "who") return [{ t: "Σοβαρή λοίμωξη, WHO", dose: [50, 50], q: 8, maxD: 2000, src: ["who", "ctx"], note: "WHO AWaRe: 50 mg/kg κάθε 8 ώρες, έως 2 g ανά λήψη. Μέσα στο εύρος της SmPC για σοβαρή λοίμωξη." }];
     if (p.ageY >= 12) {
       if (i === "std") return [{ t: "≥12 ετών", fx: [1000, 2000], q: 12, src: ["ctx"] }];
       return [{ t: "≥12 ετών, βαριά νόσος", fx: [2000, 3000], n: [3, 4], maxDay: 12000, src: ["ctx"] }];
@@ -442,21 +461,23 @@ const DRUGS = [
   renal: "CrCl ≤20 ml/min: μισή δόση συντήρησης· ≤5 ml/min: 1 g/ημέρα σε 2 λήψεις (στοιχεία ενηλίκων)." },
 
 { id: "cro", g: "IV", name: "Κεφτριαξόνη (Rocephin)", forms: IVF([["100 mg/ml (1 g σε 10 ml)", 100], ["40 mg/ml (έγχυση)", 40]]),
-  ind: [["cap", "Πνευμονία, ουρολοίμωξη, κοιλιά"], ["bone", "Δέρμα, οστά, ουδετεροπενία"], ["men", "Μηνιγγίτιδα"], ["endo", "Ενδοκαρδίτιδα"], ["aom", "Οξεία μέση ωτίτιδα (IM)"]],
+  ind: [["cap", "Πνευμονία, ουρολοίμωξη, κοιλιά"], ["bone", "Δέρμα, οστά, ουδετεροπενία"], ["sep", "Σήψη χωρίς εστία (NICE)"], ["men", "Μηνιγγίτιδα"], ["endo", "Ενδοκαρδίτιδα"], ["aom", "Οξεία μέση ωτίτιδα (IM)"]],
   rule(p, i) {
     if (p.ga < 37 && p.pma < 41) return NA("Αντενδείκνυται σε πρόωρα έως PMA 41 εβδομάδων (τώρα " + pmaTxt(p) + "). Εναλλακτικά κεφοταξίμη.", ["cro"]);
     if (p.ageD <= 14) {
       if (i === "aom") return NA("Η SmPC δεν δίνει σχήμα ωτίτιδας κάτω από 15 ημερών.", ["cro"]);
-      return [{ t: "Νεογνό 0–14 ημερών", dose: (i === "men" || i === "endo") ? [50, 50] : [20, 50], q: 24, maxDay: 50 * p.w, src: ["cro"], note: "Μέγιστο 50 mg/kg/ημέρα. Έγχυση σε 60 λεπτά." }];
+      return [{ t: "Νεογνό 0–14 ημερών", dose: (i === "men" || i === "endo" || i === "sep") ? [50, 50] : [20, 50], q: 24, maxDay: 50 * p.w, src: ["cro"], note: "Μέγιστο 50 mg/kg/ημέρα. Έγχυση σε 60 λεπτά." }];
     }
-    const big = p.w >= 50 || p.ageY >= 12;
-    if (i === "aom") return [{ t: big ? "Ενήλικες, ≥50 kg ή >12 ετών" : "15 ημερών–12 ετών", fx: big ? [1000, 2000] : null, dose: big ? null : [50, 50], q: 24, once: true, src: ["cro"], note: "Εφάπαξ IM. Αν το παιδί είναι βαριά άρρωστο ή απέτυχε η αρχική αγωγή, η ίδια δόση για 3 ημέρες." }];
+    const big = p.w >= 50;
+    if (i === "sep" && p.ageD < 28) return [{ t: "Νεογνό 15–27 ημερών, σήψη", dose: [50, 50], q: 24, src: ["ng254", "cro"], note: "Έγχυση σε 60 λεπτά." }];
+    if (i === "sep" && p.ageY < 16) return [{ t: "28 ημερών–15 ετών, σήψη", dose: [80, 80], q: 24, maxD: 4000, src: ["ng254"], off: big, note: "NICE NG254: 80 mg/kg ×1, έως 4 g. Πάνω από 2 g/ημέρα μπορεί να δοθεί και σε 2 λήψεις (SmPC). Με έγχυση." }];
+    if (i === "aom") return [{ t: big ? "≥50 kg" : "≥15 ημερών, <50 kg", fx: big ? [1000, 2000] : null, dose: big ? null : [50, 50], maxD: 2000, q: 24, once: true, src: ["cro"], note: "Εφάπαξ IM. Αν το παιδί είναι βαριά άρρωστο ή απέτυχε η αρχική αγωγή, η ίδια δόση για 3 ημέρες." }];
     if (big) {
-      const fx = { cap: [1000, 2000], bone: [2000, 2000], men: [2000, 4000], endo: [2000, 4000] }[i];
-      return [{ t: "≥50 kg ή >12 ετών", fx: fx, q: 24, src: ["cro"], note: "Πάνω από 2 g/ημέρα μπορεί να δοθεί και σε 2 λήψεις." }];
+      const fx = { cap: [1000, 2000], bone: [2000, 2000], sep: [2000, 2000], men: [2000, 4000], endo: [2000, 4000] }[i];
+      return [{ t: "≥50 kg", fx: fx, q: 24, src: ["cro"], note: i === "sep" ? "Η NICE NG254 (80 mg/kg, έως 4 g) αφορά παιδιά κάτω των 16 ετών. Εδώ η δόση της SmPC για βακτηριακή λοίμωξη σε ουδετεροπενία." : "Πάνω από 2 g/ημέρα μπορεί να δοθεί και σε 2 λήψεις." }];
     }
-    const d = { cap: [50, 80], bone: [50, 100], men: [80, 100], endo: [100, 100] }[i];
-    return [{ t: "15 ημερών–12 ετών, <50 kg", dose: d, q: 24, maxD: i === "cap" ? null : 4000, src: ["cro"], note: "Πάνω από 2 g/ημέρα μπορεί να δοθεί και σε 2 λήψεις. Δόσεις ≥50 mg/kg IV με έγχυση." }];
+    const d = { cap: [50, 80], bone: [50, 100], sep: [80, 80], men: [80, 100], endo: [100, 100] }[i];
+    return [{ t: "≥15 ημερών, <50 kg", dose: d, q: 24, maxD: p.ageY >= 12 && (i === "cap" || i === "sep") ? 2000 : 4000, src: p.ageY >= 12 && i === "cap" ? ["cro", "ng250"] : ["cro"], note: (p.ageY >= 12 && i === "cap" ? "NICE NG250, 12–17 ετών: 2 g ×1. " : i === "sep" ? "Η NICE NG254 (80 mg/kg, έως 4 g) αφορά παιδιά κάτω των 16 ετών. " : "") + "Πάνω από 2 g/ημέρα μπορεί να δοθεί και σε 2 λήψεις. Δόσεις ≥50 mg/kg IV με έγχυση." }];
   },
   alert: p => p.ageD <= 28 ? "Νεογνό ≤28 ημερών: αντενδείκνυται με υπερχολερυθριναιμία, ίκτερο, υπολευκωματιναιμία ή οξέωση, και όταν χρειάζεται ενδοφλέβιο ασβέστιο (SmPC 4.3)." : null,
   notes: ["Αντενδείκνυται σε νεογνά ≤28 ημερών με υπερχολερυθριναιμία, ίκτερο, υπολευκωματιναιμία ή οξέωση, και όταν χρειάζονται ενδοφλέβιο ασβέστιο ή διαλύματα με ασβέστιο (SmPC 4.3).", "Ποτέ στην ίδια γραμμή με διαλύματα ασβεστίου (Ringer, Hartmann, παρεντερική διατροφή).", "Το διάλυμα με λιδοκαΐνη είναι μόνο για IM."],
@@ -556,7 +577,7 @@ const DRUGS = [
   notes: ["Έγχυση 1 ώρας και καλή ενυδάτωση."],
   renal: "CrCl 25–50: η ίδια δόση κάθε 12 ώρες· 10–25: κάθε 24 ώρες· 0–10: μισή δόση κάθε 24 ώρες (SmPC)." },
 
-{ id: "lzd", g: "IV", name: "Λινεζολίδη IV ή PO (Zyvoxid)", forms: [{ l: "IV 2 mg/ml (σάκος 300 ml)", c: 2 }, { l: "Δισκίο 600 mg", tab: 600 }],
+{ id: "lzd", g: "IV", name: "Λινεζολίδη IV ή PO (Zyvoxid)", forms: [{ l: "IV 2 mg/ml (σάκος 300 ml)", c: 2 }, { l: "Δισκίο 600 mg", tab: 600, alt: "Χρειάζεται η ενδοφλέβια μορφή." }],
   ind: [["std", "Πνευμονία, δέρμα, VRE"], ["ussi", "Απλή λοίμωξη δέρματος (PO)"]],
   rule(p, i) {
     if (p.ageY >= 12) return [{ t: "≥12 ετών", fx: [600, 600], q: 12, src: ["lzd", "lzdF"] }];
@@ -586,10 +607,11 @@ const DRUGS = [
   },
   renal: "Παιδιά <40 kg: GFR 10–30: 15 mg/kg ×2· <10: 15 mg/kg ×1 (SmPC)." },
 
-{ id: "amc7", g: "PO", name: "Αμοξικιλλίνη-κλαβουλανικό 7:1 (Augmentin 400/57)", base: "αμοξικιλλίνης", forms: [{ l: "Εναιώρημα 400/57 mg/5 ml", c: 80 }, { l: "Δισκίο 875/125 mg", tab: 875 }, { l: "Άλλη συγκέντρωση…", c: -1 }],
+{ id: "amc7", g: "PO", name: "Αμοξικιλλίνη-κλαβουλανικό 7:1 (Augmentin 400/57)", base: "αμοξικιλλίνης", forms: [{ l: "Εναιώρημα 400/57 mg/5 ml", c: 80 }, { l: "Δισκίο 875/125 mg", tab: 875, minKg: 25 }, { l: "Άλλη συγκέντρωση…", c: -1 }],
   ind: [["low", "Χαμηλή δόση"], ["high", "Υψηλή δόση"]],
-  rule(p, i) {
+  rule(p, i, f) {
     if (p.ageM < 2) return NA("Δεν υπάρχουν δεδομένα για τις μορφές 7:1 κάτω από 2 μηνών (SmPC). Δες τη μορφή 4:1.", ["amc7"]);
+    if (p.w >= 40 && f && f.tab === 875) return [{ t: "≥40 kg", fx: [875, 875], q: i === "high" ? 8 : 12, src: ["amc875"], note: "1 δισκίο 875/125 mg ×2· σε ωτίτιδα, παραρρινοκολπίτιδα, λοίμωξη κατώτερου αναπνευστικού ή ουρολοίμωξη ×3 (SmPC)." }];
     if (p.w >= 40) return [{ t: "≥40 kg", fx: [500, 500], q: 8, src: ["amcT"], note: "Στους ≥40 kg η SmPC συστήνει μορφές ενηλίκων (π.χ. 500/125 mg κάθε 8 ώρες)." }];
     if (i === "high") { if (p.ageY < 2) return NA("Πάνω από 45 mg/kg/ημέρα δεν συνιστάται κάτω από 2 ετών για τις μορφές 7:1 (SmPC).", ["amc7"]);
       return [{ t: "≥2 ετών, <40 kg", day: [45, 70], n: [2], src: ["amc7"] }]; }
@@ -598,7 +620,7 @@ const DRUGS = [
   notes: ["Δόσεις σε mg αμοξικιλλίνης. Με την αρχή του γεύματος.", "Πάνω από 14 ημέρες χωρίς επανεκτίμηση δεν συνιστάται. Χολοστατικός ίκτερος, κυρίως σε μακρές αγωγές (SmPC 4.4)."],
   renal: "Με CrCl <30 ml/min οι μορφές 7:1 δεν συνιστώνται (SmPC)." },
 
-{ id: "amc4", g: "PO", name: "Αμοξικιλλίνη-κλαβουλανικό 4:1 (125/31 ή 250/62)", base: "αμοξικιλλίνης", forms: [{ l: "Εναιώρημα 250/62,5 mg/5 ml", c: 50 }, { l: "Εναιώρημα 125/31,25 mg/5 ml", c: 25 }, { l: "Δισκίο 500/125 mg", tab: 500 }, { l: "Άλλη συγκέντρωση…", c: -1 }],
+{ id: "amc4", g: "PO", name: "Αμοξικιλλίνη-κλαβουλανικό 4:1 (125/31 ή 250/62)", base: "αμοξικιλλίνης", forms: [{ l: "Εναιώρημα 250/62,5 mg/5 ml", c: 50 }, { l: "Εναιώρημα 125/31,25 mg/5 ml", c: 25 }, { l: "Δισκίο 500/125 mg", tab: 500, minKg: 25 }, { l: "Άλλη συγκέντρωση…", c: -1 }],
   ind: [["low", "Χαμηλή δόση"], ["high", "Υψηλή δόση"]],
   rule(p, i) {
     if (isNeo(p)) return [{ t: "Νεογνό", dose: [15, 20], q: 12, src: ["aAmc"], off: true }];
@@ -695,7 +717,7 @@ const DRUGS = [
   notes: ["Καλή ενυδάτωση."],
   renal: "CrCl <10: έρπης 200 mg ×2· ανεμευλογιά 800 mg ×2· CrCl 10–25 (ανεμευλογιά): 800 mg ×3 (SmPC)." },
 
-{ id: "ose", g: "PO", name: "Οσελταμιβίρη (Tamiflu)", forms: [{ l: "Εναιώρημα 6 mg/ml", c: 6 }, { l: "Κάψουλα 30 mg", tab: 30 }, { l: "Κάψουλα 45 mg", tab: 45 }, { l: "Κάψουλα 75 mg", tab: 75 }],
+{ id: "ose", g: "PO", name: "Οσελταμιβίρη (Tamiflu)", forms: [{ l: "Εναιώρημα 6 mg/ml", c: 6 }, { l: "Κάψουλες 30, 45, 75 mg", tab: 30, unit: "caps", mix: { 30: "1 κάψουλα των 30 mg", 45: "1 κάψουλα των 45 mg", 60: "2 κάψουλες των 30 mg", 75: "1 κάψουλα των 75 mg (ή 30 mg + 45 mg)" } }],
   ind: [["tx", "Θεραπεία γρίπης"], ["pep", "Προφύλαξη μετά από έκθεση"]],
   rule(p, i) {
     if (p.ga < 37 && p.pma < 36) return NA("Η SmPC δεν δίνει δόση για πρόωρα με μετασυλληπτική ηλικία <36 εβδομάδων.", ["ose"]);
@@ -736,10 +758,28 @@ function dayRangeKg(r, p) {
   return [r.fx[0] * n / p.w, r.fx[1] * n / p.w];
 }
 function curForm(d) { const f = d.forms[Number($("form").value) || 0]; if (!f) return {}; if (f.c === -1) { const c = num("conc"); return { c: c > 0 ? c : 0, custom: true }; } return f; }
-function amountTxt(mg, f) {
-  if (f.tab) { const k = Math.round(mg / f.tab * 2) / 2; return k > 0 ? '<div class="s">≈ ' + fmt(k, 1) + " δισκ. των " + fmt(f.tab, 0) + " mg</div>" : ""; }
-  if (f.c > 0) return '<div class="ml">' + mlTxt(mg / f.c) + " ml</div>";
-  return "";
+/* Μόνο ακέραια δισκία ή κάψουλες, έως 10% απόκλιση και ποτέ πάνω από το μέγιστο ανά λήψη */
+function tabFit(lo, hi, f, p, maxD) {
+  const alt = f.alt || "Χρειάζεται εναιώρημα ή άλλη περιεκτικότητα.";
+  if (f.minKg && p.w < f.minKg) return { no: "Τα δισκία δεν δίνονται κάτω από " + f.minKg + " kg. Χρειάζεται εναιώρημα." };
+  if (f.mix) {
+    const k = Object.keys(f.mix).map(Number).find(x => x >= lo * 0.9 - 1e-6 && x <= hi * 1.1 + 1e-6 && Math.abs(x - hi) < 0.5);
+    return k ? { txt: f.mix[k], mg: k } : { no: "Η δόση δεν βγαίνει με ολόκληρες κάψουλες. Χρειάζεται εναιώρημα." };
+  }
+  const ks = [];
+  for (let k = 1; k <= 12; k++) { const mg = k * f.tab; if (mg >= lo - 1e-6 && mg <= hi + 1e-6) ks.push(k); }
+  if (!ks.length) {
+    let best = 0, err = 0.1 + 1e-6;
+    for (let k = 1; k <= 12; k++) { const mg = k * f.tab, e = mg < lo ? 1 - mg / lo : mg / hi - 1; if (e <= err && mg <= maxD + 1e-6) { best = k; err = e; } }
+    if (best) ks.push(best);
+  }
+  if (!ks.length) return { no: "Η δόση δεν βγαίνει με ολόκληρα δισκία των " + fmt(f.tab, 0) + " mg. " + alt };
+  const a = ks[0], b = ks[ks.length - 1];
+  return { txt: (a === b ? fmt(a, 0) : fmt(a, 0) + "–" + fmt(b, 0)) + (b === 1 ? " δισκίο" : " δισκία") + " των " + fmt(f.tab, 0) + " mg", mg: b * f.tab };
+}
+function amountTxt(lo, hi, f, p, maxD) {
+  const t = tabFit(lo, hi, f, p, maxD);
+  return t.no ? '<div class="s warn">' + t.no + "</div>" : '<div class="s"><b>' + t.txt + "</b></div>";
 }
 function rng(a, b, fn) { return Math.abs(a - b) < 1e-6 ? fn(a) : fn(a) + "–" + fn(b); }
 
@@ -750,8 +790,8 @@ function phaseHtml(r, p, d, f, override) {
   const freq = r.once ? "εφάπαξ" : nTxt(n);
   let perV = rng(lo, hi, mgTxt) + " mg" + (r.once ? "" : n >= 1 ? " ×" + fmt(n, 0) : "");
   const mlLo = f.c > 0 ? lo / f.c : 0, mlHi = f.c > 0 ? hi / f.c : 0;
-  if (f.c > 0) perV += '<div class="ml">' + rng(mlLo, mlHi, mlTxt) + " ml</div>";
-  if (f.tab) perV += amountTxt(hi, f);
+  if (f.c > 0) perV += '<div class="ml">' + rng(mlLo, mlHi, mlTxt) + " ml</div>" + mlWarn(mlLo, d);
+  if (f.tab) perV += amountTxt(lo, hi, f, p, c.maxD);
   const kgTxt = c.basis === "fx" ? "" : rng(lo / p.w, hi / p.w, x => fmt(x, 1)) + " mg/kg ανά λήψη";
   let day;
   if (r.once) day = '<div class="v">' + rng(lo, hi, mgTxt) + ' mg</div><div class="s">μία δόση</div>';
@@ -797,7 +837,7 @@ function buildCopy(d, p, f, res, tgtMg) {
   const route = /^IV|IV /.test(formL) || (d.g === "IV" && !/Δισκίο|Εναιώρημα/.test(formL)) ? "IV" : "PO";
   const lines = res.map(r => {
     const c = calc(r, p); let lo = c.lo, hi = c.hi; if (tgtMg && !r.once) lo = hi = tgtMg;
-    const ml = f.c > 0 ? " (" + rng(lo / f.c, hi / f.c, mlTxt) + " ml των " + fmt(f.c, 1) + " mg/ml)" : "";
+    const ml = f.c > 0 && lo / f.c < ML_MIN - 1e-9 ? " (θέλει αραίωση)" : f.c > 0 ? " (" + rng(lo / f.c, hi / f.c, mlTxt) + " ml των " + fmt(f.c, 1) + " mg/ml)" : "";
     const freq = r.once ? "εφάπαξ" : nTxt(c.n);
     return (res.length > 1 ? r.t + ": " : "") + rng(lo, hi, mgTxt) + " mg" + ml + " " + route + " " + freq;
   });
@@ -812,7 +852,8 @@ function renderDose() {
   lastPrint = null; copyTxt = "";
   if (p.empty) { out.innerHTML = '<p class="note">Συμπλήρωσε ηλικία και βάρος.</p>'; $("nBox").classList.add("hidden"); return; }
   if (p.err) { out.innerHTML = '<p class="bad">' + p.err + "</p>"; return; }
-  const res = d.rule(p, $("ind").value);
+  if (needsGa(d, $("ind").value, p, f)) { out.innerHTML = '<p class="bad">Γράψε την ηλικία κύησης: σε αυτή την ηλικία η δόση εξαρτάται από αυτήν (τελειόμηνο: 40).</p>'; $("nBox").classList.add("hidden"); return; }
+  const res = d.rule(p, $("ind").value, f);
   let h = "";
   if (res.na) {
     $("nBox").classList.add("hidden");
@@ -840,11 +881,11 @@ function renderDose() {
         else if (tgt > dr[1] + 1e-6) msg = '<p class="bad">Πάνω από το εύρος της πηγής (' + rng(dr[0], dr[1], x => fmt(x, 1)) + " mg/kg/ημέρα).</p>";
         else msg = '<p class="okc">Μέσα στο εύρος της πηγής.</p>';
         h = phaseHtml(rk, p, d, f, Math.min(per, cc.maxD)) + msg + h;
-        lastPrint = { d: d, f: f, rows: [{ t: rk.t, mg: Math.min(per, cc.maxD), n: n, once: rk.once, days: rk.days }] };
+        lastPrint = { d: d, f: f, rows: [{ t: rk.t, mg: Math.min(per, cc.maxD), maxD: cc.maxD, n: n, once: rk.once, days: rk.days }] };
       }
     }
     if (!lastPrint) {
-      const rows = res.map(r => { const c = calc(r, p); return { t: r.t, mg: c.lo, mg2: c.hi, n: c.n, once: r.once, days: r.days }; });
+      const rows = res.map(r => { const c = calc(r, p); return { t: r.t, mg: c.lo, mg2: c.hi, maxD: c.maxD, n: c.n, once: r.once, days: r.days }; });
       if (rows.every(x => Math.abs(x.mg - x.mg2) < 1e-6)) lastPrint = { d: d, f: f, rows: rows };
     }
   }
@@ -938,8 +979,11 @@ function doPrint() {
   const L = lastPrint, f = L.f, start = $("prStart").value, daysIn = num("prDays");
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let off = 0;
-  const rows = L.rows.map(r => {
-    const amt = f.c > 0 ? mlTxt(r.mg / f.c) + " ml (" + mgTxt(r.mg) + " mg)" : f.tab ? fmt(Math.round(r.mg / f.tab * 2) / 2, 1) + " δισκίο/α των " + f.tab + " mg (" + mgTxt(r.mg) + " mg)" : mgTxt(r.mg) + " mg";
+  const pt = readPat(), fits = L.rows.map(r => f.tab ? tabFit(r.mg, r.mg, f, pt, r.maxD || Infinity) : null), bad = fits.find(t => t && t.no);
+  if (bad) { $("prMsg").innerHTML = '<span class="bad">' + bad.no + "</span>"; return; }
+  if (f.c > 0 && L.rows.some(r => r.mg / f.c < ML_MIN - 1e-9)) { $("prMsg").innerHTML = '<span class="bad">Κάτω από 0,1 ml: δεν μετριέται με ακρίβεια. Διάλεξε πιο αραιή μορφή.</span>'; return; }
+  const rows = L.rows.map((r, ri) => {
+    const amt = f.c > 0 ? mlTxt(r.mg / f.c) + " ml (" + mgTxt(r.mg) + " mg)" : f.tab ? fits[ri].txt + (f.mix ? "" : " (" + mgTxt(fits[ri].mg) + " mg)") : mgTxt(r.mg) + " mg";
     const how = r.once ? "Μία φορά" : r.n >= 1 ? fmt(r.n, 0) + " φορές την ημέρα" + (r.n === 5 ? " (περίπου ανά 4 ώρες, όχι τη νύχτα)" : ", κάθε " + fmt(24 / r.n, 0) + " ώρες") : "κάθε " + fmt(24 / r.n, 0) + " ώρες";
     const days = (L.rows.length === 1 && daysIn) ? daysIn : r.days;
     let when = days ? days + (days === 1 ? " ημέρα" : " ημέρες") : "";
@@ -985,9 +1029,9 @@ const EMP = [
   { k: "home", l: "Νεογνά από το σπίτι (<28 ημερών)", o: [
     ["1η επιλογή", "Κεφτριαξόνη 50 mg/kg ×1 <b>+</b> αμοξικιλλίνη ή αμπικιλλίνη. Σε PMA ≤40 εβδ. ή με ενδοφλέβιο ασβέστιο, κεφοταξίμη 50 mg/kg κάθε 6–12 ώρες.", [["cro", "cap"], ["ctx", "std"], ["amp", "sep"]], ["ng254"]]] },
   { k: "inf", l: "1–3 μηνών", o: [
-    ["1η επιλογή", "Κεφτριαξόνη 80 mg/kg ×1 <b>+</b> αμοξικιλλίνη ή αμπικιλλίνη για Listeria.", [["cro", "bone"], ["amp", "sep"]], ["ng254", "ng143"]]] },
+    ["1η επιλογή", "Κεφτριαξόνη 80 mg/kg ×1 <b>+</b> αμοξικιλλίνη ή αμπικιλλίνη για Listeria.", [["cro", "sep"], ["amp", "sep"]], ["ng254", "ng143"]]] },
   { k: "chi", l: ">3 μηνών", o: [
-    ["Από την κοινότητα", "Κεφτριαξόνη 80 mg/kg ×1 (έως 4 g).", [["cro", "bone"]], ["ng254"]],
+    ["Από την κοινότητα", "Κεφτριαξόνη 80 mg/kg ×1 (έως 4 g).", [["cro", "sep"]], ["ng254"]],
     ["Ήδη στο νοσοκομείο ή γνωστός ανθεκτικός αποικισμός", "Κατά τοπικό πρωτόκολλο.", [["tzp", "fn"], ["mem", "std"], ["van", "std"]], ["ng254"], 1],
     ["WHO AWaRe", "Αμπικιλλίνη + γενταμικίνη· 2η επιλογή κεφοταξίμη ή κεφτριαξόνη.", [["amp", "sep"], ["gen", "std"]], ["who"], 1]],
     d: "Επανεκτίμηση με τα αποτελέσματα καλλιεργειών και αποκλιμάκωση (NICE). WHO: 7 ημέρες, 14 αν υπάρχει μηνιγγίτιδα." }] },
@@ -998,7 +1042,7 @@ const EMP = [
     d: "Διακοπή στις 5 ημέρες, εκτός αν η κλινική εικόνα ή η καλλιέργεια δείχνουν άλλο (NICE)." },
   { k: "sev", l: "≥1 μηνός, σοβαρή", o: [
     ["NICE", "Αμοξικιλλίνη-κλαβουλανικό (IV ή από του στόματος) <b>±</b> κλαριθρομυκίνη αν υπάρχει υποψία άτυπου.", [["amcIV", "std"], ["amc7", "high"], ["clr", "std"]], ["ng250"]],
-    ["WHO AWaRe", "Αμπικιλλίνη ή αμοξικιλλίνη IV + γενταμικίνη· αν δεν υπάρξει ανταπόκριση σε 48–72 ώρες, κεφοταξίμη ή κεφτριαξόνη.", [["amp", "std"], ["gen", "std"], ["ctx", "std"], ["cro", "cap"]], ["who"], 1],
+    ["WHO AWaRe", "Αμπικιλλίνη ή αμοξικιλλίνη IV + γενταμικίνη· αν δεν υπάρξει ανταπόκριση σε 48–72 ώρες, κεφοταξίμη ή κεφτριαξόνη.", [["amp", "pneu"], ["gen", "std"], ["ctx", "who"], ["cro", "cap"]], ["who"], 1],
     ["Αλλεργία στην πενικιλλίνη", "Γνώμη μικροβιολόγου (NICE).", [], ["ng250"], 1]] },
   { k: "neo", l: "Νεογνά", o: [
     ["Αντιμετώπιση ως νεογνική σήψη", "Δες «Σήψη χωρίς εστία».", [], ["ng195"]]] }] },
@@ -1015,7 +1059,7 @@ const EMP = [
     d: "Τα περισσότερα κρούσματα δεν χρειάζονται αντιβιοτικό· η απόφαση με κλινικό σκορ (FeverPAIN ή Centor) κατά NICE. Ο στρεπτόκοκκος ομάδας Α παραμένει ευαίσθητος στην πενικιλλίνη (WHO)." }] },
 { id: "uti", l: "Ουρολοίμωξη", g: [
   { k: "inf", l: "<3 μηνών", o: [
-    ["1η επιλογή", "Ενδοφλέβια: κεφαλοσπορίνη 3ης γενιάς (κεφοταξίμη ή κεφτριαξόνη) <b>+</b> αμπικιλλίνη ή αμοξικιλλίνη, και παραπομπή σε παιδίατρο.", [["ctx", "std"], ["cro", "cap"], ["amp", "gu"]], ["ng111", "ng143"]]] },
+    ["1η επιλογή", "Ενδοφλέβια: κεφαλοσπορίνη 3ης γενιάς (κεφοταξίμη ή κεφτριαξόνη) <b>+</b> αμπικιλλίνη ή αμοξικιλλίνη, και παραπομπή σε παιδίατρο.", [["ctx", "who"], ["cro", "cap"], ["amp", "gu"]], ["ng111", "ng143"]]] },
   { k: "pye", l: "≥3 μηνών, πυελονεφρίτιδα", o: [
     ["Από του στόματος", "Κεφαλεξίνη ή αμοξικιλλίνη-κλαβουλανικό (μόνο με αποτέλεσμα ευαισθησίας), 7–10 ημέρες.", [["amc4", "high"]], ["ng111"]],
     ["Ενδοφλέβια (έμετοι ή βαριά νόσος)", "Κεφουροξίμη, κεφτριαξόνη, γενταμικίνη ή αμικασίνη· αμοξικιλλίνη-κλαβουλανικό μόνο σε συνδυασμό ή με ευαισθησία. Συνδυασμός αν υπάρχει υποψία σήψης.", [["cxmIV", "uti"], ["cro", "cap"], ["gen", "std"], ["amk", "std"]], ["ng111"]]],
@@ -1049,9 +1093,9 @@ const ALG_GEN = {
 };
 // ανά λοίμωξη: [κείμενο, κουμπιά, πηγές] για 1 (μη σοβαρή) και 2 (σοβαρή)
 const ALG = {
-  men: { 1: ["Κεφτριαξόνη ή κεφοταξίμη. Με παράγοντες κινδύνου για Listeria: <b>+</b> κοτριμοξαζόλη (εκτός ένδειξης· αντενδείκνυται κάτω από 6 εβδομάδων).", [["cro", "men"], ["ctx", "men"], ["sxt", "std"]], ["ng240"]],
-         2: ["Γνώμη λοιμωξιολόγου. Χλωραμφενικόλη· για Listeria κοτριμοξαζόλη <b>+</b> χλωραμφενικόλη. Η χλωραμφενικόλη δεν περιλαμβάνεται στον υπολογιστή.", [["sxt", "std"]], ["ng240"]] },
-  sep: { 1: ["Κεφτριαξόνη ή κεφοταξίμη όπως στο σχήμα. Η κάλυψη για Listeria χωρίς αμπικιλλίνη (κάτω από 3 μηνών): γνώμη λοιμωξιολόγου.", [["cro", "bone"], ["ctx", "std"], ["gen", "std"]], ["who", "picard"]],
+  men: { 1: ["Κεφτριαξόνη ή κεφοταξίμη. Με παράγοντες κινδύνου για Listeria: <b>+</b> κοτριμοξαζόλη ενδοφλέβια, δόση με λοιμωξιολόγο· δεν περιλαμβάνεται στον υπολογιστή (αντενδείκνυται κάτω από 6 εβδομάδων).", [["cro", "men"], ["ctx", "men"]], ["ng240"]],
+         2: ["Γνώμη λοιμωξιολόγου. Χλωραμφενικόλη· για Listeria κοτριμοξαζόλη ενδοφλέβια <b>+</b> χλωραμφενικόλη. Δόσεις με λοιμωξιολόγο· οι ενδοφλέβιες μορφές τους δεν περιλαμβάνονται στον υπολογιστή.", [], ["ng240"]] },
+  sep: { 1: ["Κεφτριαξόνη ή κεφοταξίμη όπως στο σχήμα. Η κάλυψη για Listeria χωρίς αμπικιλλίνη (κάτω από 3 μηνών): γνώμη λοιμωξιολόγου.", [["cro", "sep"], ["ctx", "who"], ["gen", "std"]], ["who", "picard"]],
          2: ["Γνώμη λοιμωξιολόγου. Καμία ανοιχτή οδηγία δεν δίνει παιδιατρικό σχήμα χωρίς β-λακτάμη για τη σήψη· η γενταμικίνη και η βανκομυκίνη δεν είναι β-λακτάμες.", [["gen", "std"], ["van", "std"]], ["who"]] },
   cap: { 1: ["Ήπια: κλαριθρομυκίνη (NICE). Σοβαρή: γνώμη μικροβιολόγου (NICE)· κεφαλοσπορίνη επιτρέπεται σε μη σοβαρή αλλεργία (WHO).", [["clr", "std"], ["cro", "cap"]], ["ng250", "who"]],
          2: ["Ήπια: κλαριθρομυκίνη. Σοβαρή: γνώμη μικροβιολόγου (NICE).", [["clr", "std"]], ["ng250"]] },
@@ -1071,7 +1115,7 @@ function ageGroupFor(inf, p) {
   if (!p || p.empty || p.err) return null;
   const ks = inf.g.map(g => g.k);
   const pick = arr => arr.find(k => ks.indexOf(k) >= 0);
-  if (p.ageD < 28) return pick(p.ageD <= 3 ? ["eos", "neo", "home"] : ["home", "neo", "los"]);
+  if (p.ageD < 28) return pick(p.ageD <= 3 ? ["eos", "neo", "home", "inf"] : ["home", "neo", "los", "inf"]);
   if (p.ageM < 3) return pick(["inf", "mild", "chi"]);
   return pick(["chi", "mild", "pye"]);
 }
@@ -1102,7 +1146,7 @@ function renderEmp() {
   if (a) h += '<p class="note">Διαγραμμένο: πενικιλλίνη. Πορτοκαλί: β-λακτάμη, προσοχή σε σοβαρή αλλεργία.</p>';
   $("empOut").innerHTML = h;
   const p = readPat();
-  $("grpAuto").textContent = (!p.empty && !p.err) ? "Η ομάδα επιλέχθηκε από την ηλικία που έγραψες." : "Γράψε ηλικία πάνω για αυτόματη επιλογή ομάδας.";
+  $("grpAuto").textContent = (!p.empty && !p.err) ? (ageGroupFor(inf, p) === g.k ? "Η ομάδα επιλέχθηκε από την ηλικία που έγραψες." : ageGroupFor(inf, p) ? "Η ομάδα επιλέχθηκε με το χέρι." : "Δεν υπάρχει σχήμα για αυτή την ηλικία. Γνώμη λοιμωξιολόγου.") : "Γράψε ηλικία πάνω για αυτόματη επιλογή ομάδας.";
 }
 
 /* ---------- Φάσμα (SmPC 5.1· FDA για αμπικιλλίνη, Unasyn, κεφιξίμη) ----------
@@ -1175,7 +1219,8 @@ function renderPat() {
   $("gaBox").classList.toggle("hidden", !showGa && !$("ga").value);
   let t = "";
   if (!p.empty && !p.err) {
-    if (p.ageD < 183) t = "PMA " + pmaTxt(p) + " εβδ." + (p.gaSet ? "" : " (θεωρήθηκε τελειόμηνο, 40 εβδ.)");
+    if (p.ageD < 183 && !p.gaSet && isNeo(p)) t = "Γράψε ηλικία κύησης.";
+    else if (p.ageD < 183) t = "PMA " + pmaTxt(p) + " εβδ." + (p.gaSet ? "" : " (θεωρήθηκε τελειόμηνο· αν γεννήθηκε πρόωρα, γράψε ηλικία κύησης)");
     if (p.bsa) t += (t ? " · " : "") + "Επιφάνεια σώματος " + fmt(p.bsa, 2) + " m²";
   }
   $("patInfo").textContent = t;
